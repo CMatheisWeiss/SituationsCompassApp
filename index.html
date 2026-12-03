@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="color-scheme" content="dark" />
+  <meta name="description" content="Dein persönlicher Situations-Kompass für Ideen, Orientierung, Abend-Review und KI-Export (Gemini & NotebookLM)." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Kompass" />
+
+  <title>Situations-Kompass</title>
+
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top App Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <img src="./icons/icon.svg" alt="" class="brand-icon" width="32" height="32" />
+        <div class="brand-text">
+          <h1 class="brand-title">Situations-Kompass</h1>
+          <span class="brand-subtitle" id="today-date-label"></span>
+        </div>
+      </div>
+      <div class="top-actions">
+        <span id="offline-pill" class="status-pill status-pill--offline" hidden>Offline</span>
+        <button id="install-btn" class="install-btn" type="button" hidden>
+          App installieren
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- TAB 1: Schnell-Erfassung -->
+      <section id="panel-capture" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-capture">
+        <div class="panel-header">
+          <div>
+            <h2>Schnell-Erfassung</h2>
+            <p class="panel-hint">Kategorie antippen, kurz notieren, speichern – in unter 10 Sekunden.</p>
+          </div>
+        </div>
+
+        <form id="capture-form" class="capture-form" novalidate>
+          <fieldset class="category-fieldset">
+            <legend class="sr-only">Kategorie auswählen</legend>
+            <div class="category-grid" role="radiogroup" aria-label="Kategorie">
+              <button type="button" class="category-btn is-selected" data-category="idee" role="radio" aria-checked="true">
+                <span class="category-emoji" aria-hidden="true">💡</span>
+                <span class="category-label">Idee</span>
+              </button>
+              <button type="button" class="category-btn" data-category="problem" role="radio" aria-checked="false">
+                <span class="category-emoji" aria-hidden="true">⚡</span>
+                <span class="category-label">Problem / Ärger</span>
+              </button>
+              <button type="button" class="category-btn" data-category="energie" role="radio" aria-checked="false">
+                <span class="category-emoji" aria-hidden="true">🔋</span>
+                <span class="category-label">Energie-Moment</span>
+              </button>
+              <button type="button" class="category-btn" data-category="gedanke" role="radio" aria-checked="false">
+                <span class="category-emoji" aria-hidden="true">🧠</span>
+                <span class="category-label">Gedanke</span>
+              </button>
+            </div>
+          </fieldset>
+
+          <div class="input-card">
+            <div class="input-card-header">
+              <label for="entry-text" class="input-label">Was ist gerade passiert oder entstanden?</label>
+              <div class="input-tools">
+                <button type="button" id="voice-btn" class="icon-chip-btn" aria-label="Spracheingabe starten" title="Spracheingabe" hidden>
+                  <span aria-hidden="true">🎙️</span>
+                  <span class="voice-btn-text">Sprechen</span>
+                </button>
+              </div>
+            </div>
+            <textarea
+              id="entry-text"
+              class="capture-textarea"
+              rows="4"
+              placeholder="Kurz notieren oder über die Mikrofon-Taste deiner Tastatur einsprechen…"
+              autocapitalize="sentences"
+              autocomplete="off"
+              spellcheck="true"
+              enterkeyhint="done"
+              required
+            ></textarea>
+            <div class="input-card-footer">
+              <span id="selected-category-hint" class="selected-hint">💡 Idee · Status: unbewertet</span>
+              <span id="char-count" class="char-count">0 Zeichen</span>
+            </div>
+          </div>
+
+          <button type="submit" id="save-entry-btn" class="primary-btn primary-btn--large">
+            <span class="btn-icon" aria-hidden="true">✓</span>
+            <span>Speichern</span>
+          </button>
+        </form>
+
+        <!-- Compact recent captures today -->
+        <section id="recent-today-section" class="recent-section" hidden>
+          <div class="section-row">
+            <h3 class="section-title">Heute erfasst</h3>
+            <span id="today-count-pill" class="count-pill">0</span>
+          </div>
+          <ul id="recent-today-list" class="recent-list"></ul>
+        </section>
+      </section>
+
+      <!-- TAB 2: Abend-Review -->
+      <section id="panel-review" class="tab-panel" role="tabpanel" aria-labelledby="tab-review" hidden>
+        <div class="panel-header panel-header--row">
+          <div>
+            <h2>Abend-Review</h2>
+            <p class="panel-hint">Bewerte offene Einträge nach Relevanz (1–5) und ergänze optional den nächsten Mini-Schritt.</p>
+          </div>
+          <span id="review-header-badge" class="header-badge" aria-live="polite">0 offen</span>
+        </div>
+
+        <div id="review-list" class="card-stack"></div>
+
+        <div id="review-empty" class="empty-state" hidden>
+          <div class="empty-icon" aria-hidden="true">✨</div>
+          <h3>Alles bewertet!</h3>
+          <p>Es gibt aktuell keine unbewerteten Einträge. Schau dir deinen Verlauf an oder starte einen KI-Export.</p>
+          <button type="button" class="secondary-btn" id="jump-to-history-btn">Zum Verlauf &amp; KI-Export</button>
+        </div>
+      </section>
+
+      <!-- TAB 3: Verlauf & KI-Export -->
+      <section id="panel-history" class="tab-panel" role="tabpanel" aria-labelledby="tab-history" hidden>
+        <div class="panel-header panel-header--row">
+          <div>
+            <h2>Verlauf &amp; KI-Export</h2>
+            <p class="panel-hint">Alle Einträge filtern, für Gemini/NotebookLM exportieren und als Backup sichern.</p>
+          </div>
+          <span id="history-total-badge" class="header-badge header-badge--neutral">0 gesamt</span>
+        </div>
+
+        <!-- Prominent AI Export Card -->
+        <section class="action-card action-card--highlight" aria-label="KI-Export">
+          <div class="action-card-title">
+            <span aria-hidden="true">✨</span>
+            <h3>KI-Analyse &amp; Export</h3>
+          </div>
+          <p class="action-card-desc">Exportiert alle gespeicherten Einträge inkl. Datum, Kategorie, Bewertung, Status und nächstem Schritt.</p>
+          <div class="export-buttons">
+            <button type="button" id="copy-gemini-btn" class="primary-btn">
+              <span class="btn-icon" aria-hidden="true">📋</span>
+              <span>Für Gemini kopieren</span>
+            </button>
+            <button type="button" id="download-md-btn" class="secondary-btn secondary-btn--accent">
+              <span class="btn-icon" aria-hidden="true">📄</span>
+              <span>Als .md-Datei speichern</span>
+            </button>
+          </div>
+        </section>
+
+        <!-- Backup Card -->
+        <section class="action-card" aria-label="Daten-Backup">
+          <div class="action-card-title">
+            <span aria-hidden="true">💾</span>
+            <h3>Backup (JSON Export / Import)</h3>
+          </div>
+          <p class="action-card-desc">Deine Daten liegen lokal im Browser. Sichere regelmäßig eine JSON-Datei für einen Handywechsel.</p>
+          <div class="backup-buttons">
+            <button type="button" id="export-json-btn" class="secondary-btn">
+              <span class="btn-icon" aria-hidden="true">⬇️</span>
+              <span>JSON exportieren</span>
+            </button>
+            <button type="button" id="import-json-btn" class="secondary-btn">
+              <span class="btn-icon" aria-hidden="true">⬆️</span>
+              <span>JSON importieren</span>
+            </button>
+            <input type="file" id="import-json-input" accept=".json,application/json" hidden />
+          </div>
+        </section>
+
+        <!-- Filters & Sorting -->
+        <section class="controls-bar" aria-label="Filter und Sortierung">
+          <div class="filter-chips" role="tablist" aria-label="Status-Filter">
+            <button type="button" class="filter-chip is-active" data-filter="alle" role="tab" aria-selected="true">
+              Alle <span class="chip-count" id="count-alle">0</span>
+            </button>
+            <button type="button" class="filter-chip" data-filter="bewertet" role="tab" aria-selected="false">
+              Bewertet <span class="chip-count" id="count-bewertet">0</span>
+            </button>
+            <button type="button" class="filter-chip" data-filter="unbewertet" role="tab" aria-selected="false">
+              Unbewertet <span class="chip-count" id="count-unbewertet">0</span>
+            </button>
+          </div>
+
+          <div class="sort-row">
+            <label for="sort-select" class="sort-label">Sortieren:</label>
+            <select id="sort-select" class="sort-select">
+              <option value="date-desc">Datum (Neueste zuerst)</option>
+              <option value="date-asc">Datum (Älteste zuerst)</option>
+              <option value="rating-desc">Bewertung (Höchste zuerst)</option>
+              <option value="rating-asc">Bewertung (Niedrigste zuerst)</option>
+            </select>
+          </div>
+        </section>
+
+        <!-- History List -->
+        <div id="history-list" class="card-stack"></div>
+
+        <div id="history-empty" class="empty-state" hidden>
+          <div class="empty-icon" aria-hidden="true">🧭</div>
+          <h3 id="history-empty-title">Noch keine Einträge</h3>
+          <p id="history-empty-desc">Starte in der Schnell-Erfassung mit deiner ersten Idee, Beobachtung oder einem Energie-Moment.</p>
+          <button type="button" class="secondary-btn" id="jump-to-capture-btn">Ersten Eintrag erfassen</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav class="bottom-nav" role="tablist" aria-label="Hauptnavigation">
+      <button
+        type="button"
+        id="tab-capture"
+        class="nav-tab is-active"
+        data-tab="capture"
+        role="tab"
+        aria-selected="true"
+        aria-controls="panel-capture"
+      >
+        <span class="nav-icon" aria-hidden="true">⚡</span>
+        <span class="nav-label">Erfassen</span>
+      </button>
+
+      <button
+        type="button"
+        id="tab-review"
+        class="nav-tab"
+        data-tab="review"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-review"
+      >
+        <span class="nav-icon-wrap">
+          <span class="nav-icon" aria-hidden="true">⭐</span>
+          <span id="nav-review-badge" class="nav-badge" hidden>0</span>
+        </span>
+        <span class="nav-label">Abend-Review</span>
+      </button>
+
+      <button
+        type="button"
+        id="tab-history"
+        class="nav-tab"
+        data-tab="history"
+        role="tab"
+        aria-selected="false"
+        aria-controls="panel-history"
+      >
+        <span class="nav-icon" aria-hidden="true">🧭</span>
+        <span class="nav-label">Verlauf &amp; KI</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Edit Entry Modal -->
+  <dialog id="edit-modal" class="modal">
+    <form id="edit-form" class="modal-card" method="dialog">
+      <div class="modal-header">
+        <h3>Eintrag bearbeiten</h3>
+        <button type="button" class="icon-btn" id="close-edit-modal" aria-label="Schließen">✕</button>
+      </div>
+
+      <input type="hidden" id="edit-entry-id" />
+
+      <div class="modal-field">
+        <label for="edit-category" class="input-label">Kategorie</label>
+        <select id="edit-category" class="modal-select">
+          <option value="idee">💡 Idee</option>
+          <option value="problem">⚡ Problem / Ärger</option>
+          <option value="energie">🔋 Energie-Moment</option>
+          <option value="gedanke">🧠 Gedanke</option>
+        </select>
+      </div>
+
+      <div class="modal-field">
+        <label for="edit-text" class="input-label">Text</label>
+        <textarea id="edit-text" class="modal-textarea" rows="3" required></textarea>
+      </div>
+
+      <div class="modal-field">
+        <span class="input-label">Relevanz-Bewertung</span>
+        <div id="edit-stars" class="star-row" role="radiogroup" aria-label="Bewertung von 1 bis 5 Sternen"></div>
+        <div class="rating-meta-row">
+          <span id="edit-rating-label" class="rating-hint">Noch nicht bewertet</span>
+          <button type="button" id="edit-clear-rating" class="text-btn">Bewertung zurücksetzen</button>
+        </div>
+      </div>
+
+      <div class="modal-field">
+        <label for="edit-next-step" class="input-label">Nächster Mini-Schritt (optional)</label>
+        <input type="text" id="edit-next-step" class="text-input" placeholder="z. B. 5 Minuten Recherche starten…" />
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="secondary-btn" id="cancel-edit-btn">Abbrechen</button>
+        <button type="submit" class="primary-btn">Änderungen speichern</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- JSON Import Mode Modal -->
+  <dialog id="import-modal" class="modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Backup importieren</h3>
+        <button type="button" class="icon-btn" id="close-import-modal" aria-label="Schließen">✕</button>
+      </div>
+      <p id="import-summary" class="modal-desc"></p>
+      <div class="modal-stack-actions">
+        <button type="button" class="primary-btn" id="import-merge-btn">Mit bestehenden zusammenführen</button>
+        <button type="button" class="danger-btn" id="import-replace-btn">Bestehende Einträge ersetzen</button>
+        <button type="button" class="secondary-btn" id="import-cancel-btn">Abbrechen</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Toast Feedback -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
